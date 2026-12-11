@@ -42,6 +42,11 @@ on:
         required: false
         type: string
         default: "3.12"
+      starter-ref:
+        description: "Git ref (branch, tag, or SHA) of hugo-devsecops-starter to fetch monitor_live_integrity.py from"
+        required: false
+        type: string
+        default: "main"
 
 permissions: {}
 
@@ -56,6 +61,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           repository: SixFiveMil/hugo-devsecops-starter
+          ref: ${{ inputs.starter-ref || 'main' }}
           sparse-checkout: scripts/monitor_live_integrity.py
           path: .devsecops-monitor
           persist-credentials: false
