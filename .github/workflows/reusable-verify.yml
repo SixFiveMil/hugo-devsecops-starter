@@ -52,6 +52,7 @@ jobs:
         with:
           submodules: recursive
           fetch-depth: 0
+          persist-credentials: false
 
       # DevSecOps Gate 1: Secret and credential scanning
       - name: Scan for Leaked Secrets (Gitleaks)
