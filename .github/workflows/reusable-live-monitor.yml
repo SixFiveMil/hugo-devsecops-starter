@@ -1,0 +1,83 @@
+name: Reusable Live Site Integrity & Drift Monitor
+
+on:
+  workflow_call:
+    inputs:
+      target-url:
+        description: "Live base URL to monitor (e.g. https://example.com)"
+        required: true
+        type: string
+      expected-marker:
+        description: "Optional case-insensitive marker expected on homepage HTML"
+        required: false
+        type: string
+        default: ""
+      expected-ns:
+        description: "Optional expected authoritative NS substring (e.g. cloudflare.com)"
+        required: false
+        type: string
+        default: ""
+      paths:
+        description: "Comma-separated paths to scan for unauthorized scripts/iframes"
+        required: false
+        type: string
+        default: "/"
+      allowed-script-hosts:
+        description: "Comma-separated external hostnames permitted in <script src>"
+        required: false
+        type: string
+        default: ""
+      allowed-iframe-hosts:
+        description: "Comma-separated external hostnames permitted in <iframe src>"
+        required: false
+        type: string
+        default: ""
+      check-ct:
+        description: "Include best-effort crt.sh Certificate Transparency check"
+        required: false
+        type: boolean
+        default: true
+      python-version:
+        description: "Python version"
+        required: false
+        type: string
+        default: "3.12"
+
+permissions: {}
+
+jobs:
+  integrity-monitor:
+    name: Verify Live Integrity, Headers, Scripts, TLS & DNS
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout Integrity Monitor Script
+        uses: actions/checkout@v7
+        with:
+          repository: SixFiveMil/hugo-devsecops-starter
+          sparse-checkout: scripts/monitor_live_integrity.py
+          path: .devsecops-monitor
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: ${{ inputs.python-version || '3.12' }}
+
+      - name: Run Live Integrity & Drift Monitor
+        env:
+          TARGET_URL: ${{ inputs.target-url }}
+          EXPECTED_MARKER: ${{ inputs.expected-marker }}
+          EXPECTED_NS: ${{ inputs.expected-ns }}
+          CHECK_PATHS: ${{ inputs.paths }}
+          ALLOWED_SCRIPTS: ${{ inputs.allowed-script-hosts }}
+          ALLOWED_IFRAMES: ${{ inputs.allowed-iframe-hosts }}
+          CHECK_CT: ${{ inputs.check-ct }}
+        run: |
+          ARGS=(--url "$TARGET_URL" --paths "$CHECK_PATHS" --summary-file "$GITHUB_STEP_SUMMARY")
+          if [ -n "$EXPECTED_MARKER" ]; then ARGS+=(--expected-marker "$EXPECTED_MARKER"); fi
+          if [ -n "$EXPECTED_NS" ]; then ARGS+=(--expected-ns "$EXPECTED_NS"); fi
+          if [ -n "$ALLOWED_SCRIPTS" ]; then ARGS+=(--allowed-script-hosts "$ALLOWED_SCRIPTS"); fi
+          if [ -n "$ALLOWED_IFRAMES" ]; then ARGS+=(--allowed-iframe-hosts "$ALLOWED_IFRAMES"); fi
+          if [ "$CHECK_CT" = "true" ]; then ARGS+=(--check-ct); fi
+          python .devsecops-monitor/scripts/monitor_live_integrity.py "${ARGS[@]}"
